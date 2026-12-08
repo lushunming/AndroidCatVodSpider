@@ -50,6 +50,81 @@ public class QuarkApi {
     private final Cache cache;
     private ScheduledExecutorService service;
 
+    /**
+     * 解析单个cookie项，格式为 name=value
+     */
+    private static final Pattern COOKIE_ITEM = Pattern.compile("^\\s*([^=;\\s]+)\\s*=\\s*([^;]*)");
+
+    /**
+     * 大小写不敏感地获取响应头
+     */
+    private static List<String> getHeaderIgnoreCase(Map<String, List<String>> resp, String name) {
+        if (resp == null) return null;
+        for (Map.Entry<String, List<String>> entry : resp.entrySet()) {
+            if (entry.getKey() != null && entry.getKey().equalsIgnoreCase(name)) return entry.getValue();
+        }
+        return null;
+    }
+
+    /**
+     * 解析cookie字符串为有序map，同名项以后出现的值覆盖前面的，天然去掉重复项
+     */
+    private static Map<String, String> parseCookies(String cookie) {
+        Map<String, String> map = new LinkedHashMap<>();
+        if (StringUtils.isBlank(cookie)) return map;
+        for (String item : cookie.split(";")) {
+            String one = item.trim();
+            if (one.isEmpty()) continue;
+            int idx = one.indexOf('=');
+            if (idx <= 0) continue;
+            String name = one.substring(0, idx).trim();
+            if (name.isEmpty()) continue;
+            map.put(name, one.substring(idx + 1).trim());
+        }
+        return map;
+    }
+
+    /**
+     * 把cookie map还原成请求头用的字符串
+     */
+    private static String buildCookies(Map<String, String> map) {
+        List<String> list = new ArrayList<>();
+        for (Map.Entry<String, String> entry : map.entrySet()) {
+            list.add(entry.getKey() + "=" + entry.getValue());
+        }
+        return TextUtils.join(";", list);
+    }
+
+    /**
+     * 更新cookie中某个name的值，已存在则覆盖，不存在则追加
+     */
+    private void updateCookie(String name, String value) {
+        Map<String, String> map = parseCookies(this.cookie);
+        map.put(name, value);
+        this.cookie = buildCookies(map);
+    }
+
+    /**
+     * 合并响应中的Set-Cookie，同名覆盖，不会重复追加
+     */
+    private void mergeSetCookies(List<String> setCookies) {
+        if (setCookies == null || setCookies.isEmpty()) return;
+        Map<String, String> map = parseCookies(this.cookie);
+        for (String setCookie : setCookies) {
+            if (StringUtils.isBlank(setCookie)) continue;
+            //只取第一个 name=value，忽略 Path/Expires 等属性
+            int idx = setCookie.indexOf(';');
+            String item = (idx >= 0 ? setCookie.substring(0, idx) : setCookie).trim();
+            Matcher matcher = COOKIE_ITEM.matcher(item);
+            if (!matcher.find()) continue;
+            String value = matcher.group(2).trim();
+            //空值通常是服务端用来删除cookie的，忽略即可，避免误清空已有值
+            if (value.isEmpty()) continue;
+            map.put(matcher.group(1), value);
+        }
+        this.cookie = buildCookies(map);
+    }
+
 
     private AlertDialog dialog;
     private String serviceTicket;
@@ -115,7 +190,8 @@ public class QuarkApi {
 
     public void setCookie(String token) throws Exception {
         if (StringUtils.isNoneBlank(token)) {
-            this.cookie = token;
+            //配置里的cookie可能已经包含重复项，这里统一去重
+            this.cookie = buildCookies(parseCookies(token));
             initUserInfo();
         }
     }
@@ -139,8 +215,9 @@ public class QuarkApi {
     }
 
     public void initQuark(String cookie) throws Exception {
-        this.ckey = Util.MD5(cookie);
-        this.cookie = cookie;
+        //统一去重，防止cookie中出现同名重复项
+        this.cookie = buildCookies(parseCookies(cookie));
+        this.ckey = Util.MD5(this.cookie);
         this.isVip = getVip();
     }
 
@@ -249,15 +326,12 @@ public class QuarkApi {
         } else {
             okResult = OkHttp.post(this.apiUrl + url, Json.toJson(data), getHeaders());
         }
-        if (okResult.getResp().get("Set-Cookie") != null) {
-            Matcher matcher = Pattern.compile("__puus=([^;]+)").matcher(StringUtils.join(okResult.getResp().get("Set-Cookie"), ";;;"));
+        List<String> setCookies = getHeaderIgnoreCase(okResult.getResp(), "set-cookie");
+        if (setCookies != null && !setCookies.isEmpty()) {
+            Matcher matcher = Pattern.compile("__puus=([^;]+)").matcher(StringUtils.join(setCookies, ";;;"));
             if (matcher.find()) {
-                Matcher cookieMatcher = Pattern.compile("__puus=([^;]+)").matcher(this.cookie);
-                if (cookieMatcher.find() && !cookieMatcher.group(1).equals(matcher.group(1))) {
-                    this.cookie = this.cookie.replaceAll("__puus=[^;]+", "__puus=" + matcher.group(1));
-                } else {
-                    this.cookie = this.cookie + ";__puus=" + matcher.group(1);
-                }
+                //同名cookie只保留最新的一个，避免重复追加导致cookie串越拼越长
+                updateCookie("__puus", matcher.group(1));
             }
         }
 
@@ -296,12 +370,9 @@ public class QuarkApi {
             OkResult result = OkHttp.get("https://pan.quark.cn/account/info?st=" + token + "&lw=scan", new HashMap<>(), getWebHeaders());
             Map json = Json.parseSafe(result.getBody(), Map.class);
             if (json.get("success").equals(Boolean.TRUE)) {
-                List<String> cookies = result.getResp().get("set-Cookie");
-                List<String> cookieList = new ArrayList<>();
-                for (String cookie : cookies) {
-                    cookieList.add(cookie.split(";")[0]);
-                }
-                this.cookie += TextUtils.join(";", cookieList);
+                List<String> cookies = getHeaderIgnoreCase(result.getResp(), "set-cookie");
+                //合并而不是追加，避免cookie中出现重复项
+                mergeSetCookies(cookies);
 
                 cache.setUser(User.objectFrom(this.cookie));
                 if (cache.getUser().getCookie().isEmpty()) throw new Exception(this.cookie);
@@ -330,12 +401,8 @@ public class QuarkApi {
         params.put("request_id", UUID.randomUUID().toString());
         OkResult res = OkHttp.get("https://uop.quark.cn/cas/ajax/getTokenForQrcodeLogin", params, new HashMap<>());
         if (this.cookie.isEmpty()) {
-            List<String> cookies = res.getResp().get("set-Cookie");
-            List<String> cookieList = new ArrayList<>();
-            for (String cookie : cookies) {
-                cookieList.add(cookie.split(";")[0]);
-            }
-            this.cookie = TextUtils.join(";", cookieList);
+            List<String> cookies = getHeaderIgnoreCase(res.getResp(), "set-cookie");
+            mergeSetCookies(cookies);
         }
         Map<String, Object> json = Json.parseSafe(res.getBody(), Map.class);
         if (Objects.equals(json.get("message"), "ok")) {
