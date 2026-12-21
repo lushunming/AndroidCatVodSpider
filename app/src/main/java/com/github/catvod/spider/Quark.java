@@ -8,6 +8,7 @@ import com.github.catvod.bean.Result;
 import com.github.catvod.bean.quark.ShareData;
 import com.github.catvod.crawler.Spider;
 import com.github.catvod.crawler.SpiderDebug;
+import com.github.catvod.utils.Util;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +37,9 @@ public class Quark extends Spider {
 
     @Override
     public String playerContent(String flag, String id, List<String> vipFlags) throws Exception {
-        return QuarkApi.get().playerContent(id.split("\\+\\+"), flag);
+        String[] params = Util.decodeParamCompat(id, 4);
+        if (params == null) return Result.error("播放参数错误");
+        return QuarkApi.get().playerContent(params, flag);
 
     }
 

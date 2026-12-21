@@ -106,7 +106,7 @@ public class Item {
     }
 
     public String getEpisodeUrl(String type_name) {
-        return getDisplayName(type_name) + "$" + getFileId() + "++" + shareFileToken + "++" + shareId + "++" + shareToken;
+        return getDisplayName(type_name) + "$" + Util.encodeParam(getFileId(), shareFileToken, shareId, shareToken);
     }
 }
 

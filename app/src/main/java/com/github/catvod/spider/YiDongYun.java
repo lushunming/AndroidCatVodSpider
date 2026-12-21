@@ -7,6 +7,7 @@ import com.github.catvod.bean.Result;
 import com.github.catvod.bean.Vod;
 import com.github.catvod.crawler.Spider;
 import com.github.catvod.crawler.SpiderDebug;
+import com.github.catvod.utils.Util;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -43,7 +44,7 @@ public class YiDongYun extends Spider {
             vodName = s;
             for (Map<String, String> stringStringMap : result.get(s)) {
                 Vod.VodPlayBuilder.PlayUrl playUrl = new Vod.VodPlayBuilder.PlayUrl();
-                playUrl.url = stringStringMap.get("contentId") + "++" + stringStringMap.get("linkID");
+                playUrl.url = Util.encodeParam(stringStringMap.get("contentId"), stringStringMap.get("linkID"));
                 playUrl.name = stringStringMap.get("name");
                 list.add(playUrl);
             }
@@ -56,7 +57,7 @@ public class YiDongYun extends Spider {
             vodName = s;
             for (Map<String, String> stringStringMap : result.get(s)) {
                 Vod.VodPlayBuilder.PlayUrl playUrl = new Vod.VodPlayBuilder.PlayUrl();
-                playUrl.url = stringStringMap.get("path") + "++" + stringStringMap.get("linkID");
+                playUrl.url = Util.encodeParam(stringStringMap.get("path"), stringStringMap.get("linkID"));
                 playUrl.name = stringStringMap.get("name");
                 list2.add(playUrl);
             }
@@ -79,7 +80,9 @@ public class YiDongYun extends Spider {
     @Override
     public String playerContent(String flag, String id, List<String> vipFlags) throws Exception {
 
-        return YunDrive.get().playerContent(id.split("\\+\\+"), flag);
+        String[] params = Util.decodeParamCompat(id, 2);
+        if (params == null) return Result.error("播放参数错误");
+        return YunDrive.get().playerContent(params, flag);
     }
 
     /**

@@ -7,6 +7,7 @@ import com.github.catvod.bean.Result;
 import com.github.catvod.bean.tianyi.ShareData;
 import com.github.catvod.crawler.Spider;
 import com.github.catvod.crawler.SpiderDebug;
+import com.github.catvod.utils.Util;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,7 +36,9 @@ public class TianYi extends Spider {
 
     @Override
     public String playerContent(String flag, String id, List<String> vipFlags) throws Exception {
-        return TianyiApi.get().playerContent(id.split("\\+\\+"), flag);
+        String[] params = Util.decodeParamCompat(id, 2);
+        if (params == null) return Result.error("播放参数错误");
+        return TianyiApi.get().playerContent(params, flag);
 
     }
 

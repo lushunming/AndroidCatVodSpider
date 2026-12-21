@@ -12,6 +12,8 @@ import android.webkit.ValueCallback;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import com.github.catvod.spider.Init;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import org.apache.commons.lang3.StringUtils;
 
 import java.math.BigInteger;
@@ -401,6 +403,50 @@ public class Util {
             sb.append(unicode, pos, len);
         }
         return sb.toString();
+    }
+
+    /**
+     * 播放参数编码：JSON 数组 -> UTF-8 -> URL-safe Base64（无换行、无填充）。
+     * 结果只包含 [A-Za-z0-9_-]，不含 "++"、"$"、"#" 等分隔符字符，
+     * 因此字段内容即使包含这些字符也不会破坏后续解析。
+     */
+    public static String encodeParam(String... values) {
+        JsonArray array = new JsonArray();
+        if (values != null) {
+            for (String value : values) array.add(value == null ? "" : value);
+        }
+        return Base64.encodeToString(array.toString().getBytes(Charset.forName("UTF-8")), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+    }
+
+    /**
+     * 解码 {@link #encodeParam} 的结果；解码失败或字段数量不符时返回 null。
+     */
+    public static String[] decodeParam(String data, int size) {
+        if (StringUtils.isEmpty(data)) return null;
+        try {
+            byte[] bytes = Base64.decode(data, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+            JsonElement element = Json.parse(new String(bytes, Charset.forName("UTF-8")));
+            if (element == null || !element.isJsonArray()) return null;
+            JsonArray array = element.getAsJsonArray();
+            if (array.size() != size) return null;
+            String[] values = new String[size];
+            for (int i = 0; i < size; i++) values[i] = array.get(i).getAsString();
+            return values;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    /**
+     * 兼容旧数据的解析入口：优先按新格式（URL-safe Base64）解析，
+     * 失败则回退旧的 "++" 分隔格式；字段数量不符时返回 null。
+     */
+    public static String[] decodeParamCompat(String data, int size) {
+        String[] values = decodeParam(data, size);
+        if (values != null) return values;
+        if (StringUtils.isEmpty(data)) return null;
+        String[] legacy = data.split("\\+\\+", -1);
+        return legacy.length == size ? legacy : null;
     }
 
 

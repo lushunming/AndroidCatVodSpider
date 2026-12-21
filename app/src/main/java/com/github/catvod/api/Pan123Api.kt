@@ -363,7 +363,7 @@ object Pan123Api {
                 val play = VodPlayBuilder.PlayUrl()
                 play.name = "[${Util.getSize(item.Size.toDouble())}]${item.filename}"
                 play.url =
-                    listOf(item.shareKey, item.fileId, item.S3KeyFlag, item.Size, item.Etag).joinToString("\\+\\+")
+                    Util.encodeParam(item.shareKey, item.fileId.toString(), item.S3KeyFlag, item.Size.toString(), item.Etag)
 
                 playUrls.add(play)
 
@@ -373,7 +373,7 @@ object Pan123Api {
         val buildResult = builder.build();
 
         val vod = Vod()
-        vod.setVodId(key + "++" + sharePwd)
+        vod.setVodId(Util.encodeParam(key, sharePwd))
         vod.setVodPic("")
         vod.setVodYear("")
         vod.setVodName("")
@@ -386,7 +386,9 @@ object Pan123Api {
     }
 
     fun playerContent(id: String, flag: String): String {
-        val itemJson = id.split("\\+\\+")
+        // 新格式为 URL-safe Base64；旧数据仍是字面量 "\+\+" 分隔，做兼容回退
+        val itemJson = Util.decodeParam(id, 5) ?: id.split("\\+\\+")
+        if (itemJson.size < 5) return Result.error("播放参数错误")
 
         SpiderDebug.log("播放参数：$itemJson")
         val url = getDownload(
