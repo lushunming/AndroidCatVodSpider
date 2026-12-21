@@ -4,12 +4,16 @@ import android.content.Context;
 import com.github.catvod.api.Pan123Api;
 import com.github.catvod.crawler.Spider;
 import com.github.catvod.crawler.SpiderDebug;
+import com.github.catvod.net.OkHttp;
 import com.github.catvod.utils.Json;
 import com.github.catvod.utils.Path;
 import com.github.catvod.utils.Util;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.ImmutablePair;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Element;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -43,40 +47,143 @@ public class Cloud extends Spider {
     private boolean isBaiDuPanInit = false;
     private boolean isPan123Init = false;
 
+    /**
+     * 各网盘初始化做失败隔离：任一网盘（或本地配置读取）初始化失败时，
+     * 只记录日志并跳过该网盘，不向上抛出异常，避免影响宿主类（如 Wogg）的初始化。
+     */
     @Override
     public void init(Context context, String extend) throws Exception {
-        getConfigFileState();
+        initCloud(context, extend);
+    }
+
+    /**
+     * 子类初始化的统一入口：子类应使用本方法替代直接调用 super.init(context, extend)，
+     * 保证网盘初始化出现任何异常都不会中断子类自身的初始化。
+     */
+    protected void initCloud(Context context, String extend) {
+        try {
+            initProviders(context, extend);
+        } catch (Exception e) {
+            SpiderDebug.log("Cloud 网盘初始化失败，已跳过：" + e);
+        }
+    }
+
+    /**
+     * 从 extend.site 列表中探测可用站点，返回第一个包含关键字的站点；探测失败返回 null，调用方保留默认站点。
+     */
+    protected String pickSite(String extend, String keyword) {
+        try {
+            JsonObject ext = Json.safeObject(extend);
+            if (!ext.has("site") || !ext.get("site").isJsonArray()) return null;
+            for (JsonElement element : ext.getAsJsonArray("site")) {
+                try {
+                    String site = element.getAsString();
+                    if (OkHttp.string(site).contains(keyword)) return site;
+                } catch (Exception e) {
+                    SpiderDebug.log("站点探测失败：" + element + "，" + e);
+                }
+            }
+        } catch (Exception e) {
+            SpiderDebug.log("解析站点列表失败：" + e);
+        }
+        return null;
+    }
+
+    /**
+     * 解析 extend.site 指向的跳转页，返回选中元素中第一个包含关键字的链接；失败返回 null。
+     */
+    protected String resolveSiteLink(String extend, String selector, String keyword) {
+        try {
+            JsonObject ext = Json.safeObject(extend);
+            if (!ext.has("site")) return null;
+            String html = OkHttp.string(ext.get("site").getAsString());
+            for (Element element : Jsoup.parse(html).select(selector)) {
+                if (element.text().contains(keyword)) return element.attr("href");
+            }
+        } catch (Exception e) {
+            SpiderDebug.log("站点跳转解析失败：" + e);
+        }
+        return null;
+    }
+
+    private void initProviders(Context context, String extend) {
+        try {
+            getConfigFileState();
+        } catch (Exception e) {
+            SpiderDebug.log("Cloud 读取本地配置状态失败：" + e);
+        }
         JsonObject ext = StringUtils.isAllBlank(extend) ? new JsonObject() : Json.safeObject(extend);
         if (isQuarkInit) {
-            quark = new Quark();
-            quark.init(context, ext.has("cookie") ? ext.get("cookie").getAsString() : "");
+            try {
+                Quark instance = new Quark();
+                instance.init(context, ext.has("cookie") ? ext.get("cookie").getAsString() : "");
+                quark = instance;
+            } catch (Exception e) {
+                quark = null;
+                logInitError("quark", e);
+            }
         }
         /* if (isAliInit) {
             ali = new Ali();
             ali.init(ext.has("token") ? ext.get("token").getAsString() : "");
         }*/
         if (isUCInit && isUCTokenInit) {
-            uc = new UC();
-            uc.init(context, ext.has("uccookie") ? ext.get("uccookie").getAsString() : "");
+            try {
+                UC instance = new UC();
+                instance.init(context, ext.has("uccookie") ? ext.get("uccookie").getAsString() : "");
+                uc = instance;
+            } catch (Exception e) {
+                uc = null;
+                logInitError("uc", e);
+            }
         }
         if (isTianYiInit) {
-            tianYi = new TianYi();
-            tianYi.init(context, ext.has("tianyicookie") ? ext.get("tianyicookie").getAsString() : "");
+            try {
+                TianYi instance = new TianYi();
+                instance.init(context, ext.has("tianyicookie") ? ext.get("tianyicookie").getAsString() : "");
+                tianYi = instance;
+            } catch (Exception e) {
+                tianYi = null;
+                logInitError("tianyi", e);
+            }
         }
         if (isYiDongYunInit) {
-            yiDongYun = new YiDongYun();
-            yiDongYun.init(context, "");
+            try {
+                YiDongYun instance = new YiDongYun();
+                instance.init(context, "");
+                yiDongYun = instance;
+            } catch (Exception e) {
+                yiDongYun = null;
+                logInitError("yidongyun", e);
+            }
         }
         if (isBaiDuPanInit) {
-            baiDuPan = new BaiDuPan();
-            baiDuPan.init(context, "");
+            try {
+                BaiDuPan instance = new BaiDuPan();
+                instance.init(context, "");
+                baiDuPan = instance;
+            } catch (Exception e) {
+                baiDuPan = null;
+                logInitError("baidupan", e);
+            }
         }
         if (isPan123Init) {
-            pan123 = new Pan123();
-            pan123.init(context, "");
+            try {
+                Pan123 instance = new Pan123();
+                instance.init(context, "");
+                pan123 = instance;
+            } catch (Exception e) {
+                pan123 = null;
+                logInitError("pan123", e);
+            }
         }
 
 
+    }
+
+    //网盘初始化失败仅记录日志，不中断其它网盘及宿主类的初始化
+    private void logInitError(String name, Exception e) {
+        SpiderDebug.log("Cloud " + name + " 初始化失败，已跳过：" + e);
     }
 
     //获取配置文件状态

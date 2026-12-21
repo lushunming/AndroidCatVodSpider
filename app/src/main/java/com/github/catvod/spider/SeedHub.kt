@@ -39,8 +39,9 @@ class SeedHub : Cloud() {
 
     @Throws(Exception::class)
     override fun init(context: Context, extend: String) {
-        this.extend = JsonParser.parseString(extend).getAsJsonObject()
-        super.init(context, "")
+        // 解析失败不影响本类初始化；网盘初始化失败也不影响本类初始化
+        this.extend = runCatching { JsonParser.parseString(extend).asJsonObject }.getOrNull()
+        initCloud(context, "")
     }
 
     override fun homeContent(filter: Boolean): String? {

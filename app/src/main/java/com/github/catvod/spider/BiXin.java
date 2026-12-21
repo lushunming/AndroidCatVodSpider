@@ -43,8 +43,8 @@ public class BiXin extends Cloud {
 
     @Override
     public void init(Context context, String extend) throws Exception {
-
-        super.init(context, extend);
+        // 网盘初始化失败不影响本类初始化
+        initCloud(context, extend);
     }
 
     @Override

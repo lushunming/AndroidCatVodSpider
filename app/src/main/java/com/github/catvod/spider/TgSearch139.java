@@ -37,7 +37,7 @@ public class TgSearch139 extends Cloud {
 
     @Override
     public synchronized void init(Context context, String extend) throws Exception {
-        super.init(context, extend);
+        initCloud(context, extend);
 
         this.apiUrls.clear();
 

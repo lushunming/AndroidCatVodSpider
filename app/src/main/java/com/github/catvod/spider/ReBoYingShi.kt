@@ -34,7 +34,8 @@ class ReBoYingShi : Cloud() {
 
     @Throws(Exception::class)
     override fun init(context: Context?, extend: String?) {
-        super.init(context, extend)
+        // 网盘初始化失败不影响本类初始化
+        initCloud(context, extend ?: "")
     }
 
 

@@ -5,6 +5,7 @@ import android.content.Context;
 import com.github.catvod.bean.Class;
 import com.github.catvod.bean.Result;
 import com.github.catvod.bean.Vod;
+import com.github.catvod.crawler.SpiderDebug;
 import com.github.catvod.net.OkHttp;
 import com.github.catvod.utils.Json;
 import com.github.catvod.utils.Util;
@@ -42,18 +43,10 @@ public class Wogg extends Cloud {
 
     @Override
     public void init(Context context, String extend) throws Exception {
-        JsonObject ext = Json.safeObject(extend);
-        JsonArray siteList = ext.get("site").getAsJsonArray();
-        if (!siteList.isEmpty()) {
-            for (JsonElement jsonElement : siteList) {
-                String html = OkHttp.string(jsonElement.getAsString());
-                if (html.contains("电影")) {
-                    siteUrl = jsonElement.getAsString();
-                    break;
-                }
-            }
-        }
-        super.init(context, extend);
+        // 站点探测失败保留默认站点，网盘初始化失败也不影响本类初始化
+        String site = pickSite(extend, "电影");
+        if (site != null) siteUrl = site;
+        initCloud(context, extend);
     }
 
     @Override

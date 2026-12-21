@@ -33,8 +33,8 @@ public class YunPanZiYuan extends Cloud {
 
     @Override
     public void init(Context context, String extend) throws Exception {
-        //  JsonObject ext = Json.safeObject(extend);
-        super.init(context, extend);
+        // 网盘初始化失败不影响本类初始化
+        initCloud(context, extend);
     }
 
     @Override

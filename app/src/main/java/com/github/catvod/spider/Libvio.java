@@ -48,16 +48,10 @@ public class Libvio extends Cloud {
 
     @Override
     public void init(Context context, String extend) throws Exception {
-        JsonElement json = Json.parse(extend);
-        super.init(context, extend);
-        String html = OkHttp.string(json.getAsJsonObject().get("site").getAsString());
-        Document doc = Jsoup.parse(html);
-        for (Element element : doc.select(" a")) {
-            if (element.text().contains("可用")) {
-                siteUrl = element.attr("href");
-                break;
-            }
-        }
+        initCloud(context, extend);
+        // 站点跳转解析失败时保留默认站点，不影响本类初始化
+        String site = resolveSiteLink(extend, " a", "可用");
+        if (site != null) siteUrl = site;
         SpiderDebug.log("libvio跳转地址 =====>" + siteUrl); // js_debug.log
     }
 
