@@ -7,6 +7,7 @@ import com.github.catvod.bean.Class;
 import com.github.catvod.bean.Result;
 import com.github.catvod.bean.Vod;
 import com.github.catvod.crawler.Spider;
+import com.github.catvod.utils.CookieStatus;
 import com.github.catvod.utils.Launcher;
 import com.github.catvod.utils.Notify;
 
@@ -33,6 +34,7 @@ public class Introduce extends Spider {
         classes.add(new Class("5", "百度"));
         classes.add(new Class("6", "pan123"));
         classes.add(new Class("7", "代理服务"));
+        classes.add(new Class("8", "Cookie状态"));
         List<Vod> list = new ArrayList<>();
         String pic = "https://androidcatvodspider.netlify.app/wechat.png";
         String name = "关注公众号";
@@ -110,6 +112,15 @@ public class Introduce extends Spider {
             String name1 = "删除代理服务文件";
             vodList.add(new Vod("删除代理服务文件", name1, pic1));
         }
+        if (tid.equals("8")) {
+            String pic = "https://androidcatvodspider.netlify.app/wechat.png";
+            vodList.add(new Vod("Status_uc", "UC：" + CookieStatus.check("uc"), pic));
+            vodList.add(new Vod("Status_quark", "夸克：" + CookieStatus.check("quark"), pic));
+            vodList.add(new Vod("Status_tianyi", "天翼：" + CookieStatus.check("tianyi"), pic));
+            vodList.add(new Vod("Status_yidong", "移动：" + CookieStatus.check("yidong"), pic));
+            vodList.add(new Vod("Status_baidu", "百度：" + CookieStatus.check("baidu"), pic));
+            vodList.add(new Vod("Status_pan123", "123：" + CookieStatus.check("pan123"), pic));
+        }
         return Result.get().vod(vodList).page().string();
     }
 
@@ -181,6 +192,14 @@ public class Introduce extends Spider {
             return Result.string(item);
         } else if (vodId.equals("删除代理服务文件")) {
             Launcher.deleteServerFiles();
+        } else if (vodId.startsWith("Status_")) {
+            String provider = vodId.substring("Status_".length());
+            String status = CookieStatus.check(provider);
+            item.setVodName("Cookie状态：" + provider);
+            item.setVodContent("Cookie状态：" + status);
+            item.setVodRemarks(status);
+            Notify.show(provider + "：" + status);
+            return Result.string(item);
         }
 
         return Result.string(item);
