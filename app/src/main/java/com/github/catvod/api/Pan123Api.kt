@@ -387,7 +387,7 @@ object Pan123Api {
 
     fun playerContent(id: String, flag: String): String {
         // 新格式为 URL-safe Base64；旧数据仍是字面量 "\+\+" 分隔，做兼容回退
-        val itemJson = Util.decodeParam(id, 5) ?: id.split("\\+\\+")
+        val itemJson = Util.decodeParam(id, 5) ?: id.split("\\+\\+").toTypedArray()
         if (itemJson.size < 5) return Result.error("播放参数错误")
 
         SpiderDebug.log("播放参数：$itemJson")
