@@ -6,22 +6,21 @@ import com.github.catvod.api.*;
 import com.github.catvod.bean.Class;
 import com.github.catvod.bean.Result;
 import com.github.catvod.bean.Vod;
-import com.github.catvod.crawler.Spider;
-import com.github.catvod.utils.CookieStatus;
+import com.github.catvod.utils.CloudCookieChecker;
 import com.github.catvod.utils.Launcher;
 import com.github.catvod.utils.Notify;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
-public class Introduce extends Spider {
+public class Introduce extends Cloud {
 
 
     @Override
     public void init(Context context, String extend) throws Exception {
-        super.init(context, extend);
-
+        super.init(context, "");
     }
 
     @Override
@@ -33,18 +32,15 @@ public class Introduce extends Spider {
         classes.add(new Class("4", "移动"));
         classes.add(new Class("5", "百度"));
         classes.add(new Class("6", "pan123"));
-        classes.add(new Class("7", "代理服务"));
-        classes.add(new Class("8", "Cookie状态"));
+        classes.add(new Class("7", "状态检测"));
+        classes.add(new Class("8", "代理服务"));
         List<Vod> list = new ArrayList<>();
         String pic = "https://androidcatvodspider.netlify.app/wechat.png";
-        String name = "关注公众号";
-        list.add(new Vod("https://androidcatvodspider.netlify.app/wechat.png", name, pic));
-        String pic2 = "https://androidcatvodspider.netlify.app/wechat.png";
-        String name2 = "本接口不收费，请不要付费，谢谢！";
-        list.add(new Vod("https://androidcatvodspider.netlify.app/wechat.png", name2, pic2));
-        String pic3 = "https://androidcatvodspider.netlify.app/wechat.png";
-        String name3 = "2025-04-14 11:00";
-        list.add(new Vod("https://androidcatvodspider.netlify.app/wechat.png", name3, pic3));
+        //网盘 cookie / token 状态汇总，点击逐项在线检测
+        list.add(new Vod("CloudStatus", "网盘状态：" + CloudCookieChecker.summary(), pic));
+        list.add(new Vod("UCToken", "UCToken", pic));
+        list.add(new Vod("https://pan.quark.cn/s/cb0e3473c3cb", "测试", pic));
+
         return Result.string(classes, list);
     }
 
@@ -107,20 +103,26 @@ public class Introduce extends Spider {
             vodList.add(new Vod("Pan123Clean", name3, pic3));
         }
         if (tid.equals("7")) {
-
+            //进入即完成各网盘在线检测，直接把结论作为条目名称展示，无需再点进详情
+            String pic = "https://androidcatvodspider.netlify.app/wechat.png";
+            for (Map.Entry<String, String> entry : CloudCookieChecker.probeAllMap().entrySet()) {
+                vodList.add(new Vod("Status_" + entry.getKey(), entry.getValue(), pic));
+            }
+        }
+        if (tid.equals("8")) {
             String pic1 = "https://androidcatvodspider.netlify.app/wechat.png";
             String name1 = "删除代理服务文件";
             vodList.add(new Vod("删除代理服务文件", name1, pic1));
         }
-        if (tid.equals("8")) {
-            String pic = "https://androidcatvodspider.netlify.app/wechat.png";
-            vodList.add(new Vod("Status_uc", "UC：" + CookieStatus.check("uc"), pic));
-            vodList.add(new Vod("Status_quark", "夸克：" + CookieStatus.check("quark"), pic));
-            vodList.add(new Vod("Status_tianyi", "天翼：" + CookieStatus.check("tianyi"), pic));
-            vodList.add(new Vod("Status_yidong", "移动：" + CookieStatus.check("yidong"), pic));
-            vodList.add(new Vod("Status_baidu", "百度：" + CookieStatus.check("baidu"), pic));
-            vodList.add(new Vod("Status_pan123", "123：" + CookieStatus.check("pan123"), pic));
+        String drive = CloudCookieChecker.driveOf(tid);
+        if (drive != null) {
+            //当前网盘的 cookie / token 状态，点击触发在线检测
+            String statusPic = "https://androidcatvodspider.netlify.app/wechat.png";
+            String statusName = CloudCookieChecker.text(CloudCookieChecker.check(drive)) + "（点击在线检测）";
+            vodList.add(0, new Vod("Status_" + drive, statusName, statusPic));
         }
+        //这些分类都是固定条目（设置入口 / 状态列表），只有一页：
+        //不写 pagecount 时客户端会认为还有下一页，反复请求同一批数据造成“循环加载”。
         return Result.get().vod(vodList).page().string();
     }
 
@@ -128,13 +130,15 @@ public class Introduce extends Spider {
     public String detailContent(List<String> ids) throws Exception {
         String vodId = ids.get(0);
         Vod item = new Vod();
-        item.setVodId(vodId);
-        item.setVodName("公众号");
-        item.setVodPic("https://androidcatvodspider.netlify.app/wechat.png");
-        item.setVodRemarks("");
-        item.setVodPlayFrom("公众号");
-        item.setVodPlayUrl("https://test-streams.mux.dev/x36xhzz/url_6/193039199_mp4_h264_aac_hq_7.m3u8");
-        item.setVodDirector("公众号");
+        //网盘状态检查
+        if (vodId.equals("CloudStatus")) {
+            Notify.show(CloudCookieChecker.probeAll());
+            return Result.string(item);
+        }
+        if (vodId.startsWith("Status_")) {
+            Notify.show(CloudCookieChecker.probe(vodId.substring("Status_".length())));
+            return Result.string(item);
+        }
         //UC Token 扫码
         if (vodId.equals("UCToken")) {
             UCTokenHandler qrCodeHandler = new UCTokenHandler();
@@ -149,7 +153,8 @@ public class Introduce extends Spider {
             Notify.show("删除成功");
             return Result.string(item);
         } else if (vodId.equals("QuarkCookie")) {
-            QuarkApi.get().initUserInfo();
+            // 总是弹出设置框（与 UC 一致）；之前调 initUserInfo() 时缓存 cookie 有效就直接返回，点击无反应
+            QuarkApi.get().startFlow();
             return Result.string(item);
         } else if (vodId.equals("QuarkClean")) {
             QuarkApi.get().getCache().deleteOnExit();
@@ -165,7 +170,7 @@ public class Introduce extends Spider {
             Notify.show("删除成功");
             return Result.string(item);
         } else if (vodId.equals("YiDongCookie")) {
-           /* YunTokenHandler yunTokenHandler=YunTokenHandler.get();
+           /* YunTokenHandler yunTokenHandler = YunTokenHandler.get();
             yunTokenHandler.startFlow();*/
             return Result.string(item);
         } else if (vodId.equals("YiDongClean")) {
@@ -192,17 +197,16 @@ public class Introduce extends Spider {
             return Result.string(item);
         } else if (vodId.equals("删除代理服务文件")) {
             Launcher.deleteServerFiles();
-        } else if (vodId.startsWith("Status_")) {
-            String provider = vodId.substring("Status_".length());
-            String status = CookieStatus.check(provider);
-            item.setVodName("Cookie状态：" + provider);
-            item.setVodContent("Cookie状态：" + status);
-            item.setVodRemarks(status);
-            Notify.show(provider + "：" + status);
+            return Result.string(item);
+        } else {
+            item.setVodId(vodId);
+            item.setVodName("测试");
+            item.setVodPlayUrl(super.detailContentVodPlayUrl(List.of(vodId)));
+            item.setVodPlayFrom(super.detailContentVodPlayFrom(List.of(vodId)));
             return Result.string(item);
         }
 
-        return Result.string(item);
+
     }
 
     @Override

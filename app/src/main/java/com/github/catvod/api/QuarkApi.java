@@ -659,7 +659,7 @@ public class QuarkApi {
         }
     }
 
-    private void startFlow() {
+    public void startFlow() {
         Init.run(this::showInput);
     }
 
