@@ -73,7 +73,6 @@
           "https://wogg.xxooo.cf"
         ]
       }
-
     },
     {
       "key": "Mogg",
@@ -83,10 +82,7 @@
       "searchable": 1,
       "changeable": 1,
       "ext": {
-        "site": [
-          "https://woog.nxog.eu.org/",
-          "https://ogkk.nxog.eu.org/"
-        ]
+        "site": ["https://woog.nxog.eu.org/", "https://ogkk.nxog.eu.org/"]
       }
     },
     {
@@ -145,7 +141,7 @@
       "changeable": 1,
       "ext": {}
     },
-  {
+    {
       "key": "TgSearchQuark",
       "name": "☁TgSearchQuark┃网盘",
       "type": 3,
@@ -156,10 +152,9 @@
         "api_urls": [
           "https://so.252035.xyz/api/search",
           "https://s.panhunt.com/api/search",
-          "https://pansou.app/api/search"        ],
-        "sources": [
-          "夸克"
-        ]
+          "https://pansou.app/api/search"
+        ],
+        "sources": ["夸克"]
       }
     },
     {
@@ -173,10 +168,9 @@
         "api_urls": [
           "https://so.252035.xyz/api/search",
           "https://s.panhunt.com/api/search",
-          "https://pansou.app/api/search"        ],
-        "sources": [
-           "百度"
-        ]
+          "https://pansou.app/api/search"
+        ],
+        "sources": ["百度"]
       }
     },
     {
@@ -190,10 +184,9 @@
         "api_urls": [
           "https://so.252035.xyz/api/search",
           "https://s.panhunt.com/api/search",
-          "https://pansou.app/api/search"        ],
-        "sources": [
-          "123盘"
-        ]
+          "https://pansou.app/api/search"
+        ],
+        "sources": ["123盘"]
       }
     },
     {
@@ -207,12 +200,12 @@
         "api_urls": [
           "https://so.252035.xyz/api/search",
           "https://s.panhunt.com/api/search",
-          "https://pansou.app/api/search"        ],
-        "sources": [
-         "天翼"
-        ]
+          "https://pansou.app/api/search"
+        ],
+        "sources": ["天翼"]
       }
-    },{
+    },
+    {
       "key": "TgSearch139",
       "name": "☁TgSearch139┃网盘",
       "type": 3,
@@ -223,10 +216,9 @@
         "api_urls": [
           "https://so.252035.xyz/api/search",
           "https://s.panhunt.com/api/search",
-          "https://pansou.app/api/search"        ],
-        "sources": [
-          "移动"
-        ]
+          "https://pansou.app/api/search"
+        ],
+        "sources": ["移动"]
       }
     },
     {
@@ -240,10 +232,9 @@
         "api_urls": [
           "https://so.252035.xyz/api/search",
           "https://s.panhunt.com/api/search",
-          "https://pansou.app/api/search"        ],
-        "sources": [
-          "磁力"
-        ]
+          "https://pansou.app/api/search"
+        ],
+        "sources": ["磁力"]
       }
     },
     {
@@ -308,6 +299,15 @@
       "filterable": "0",
       "changeable": 0,
       "ext": "https://www.czzy.site/"
+    },
+    {
+      "key": "csp_Kpkuang",
+      "name": "看片狂人",
+      "type": 3,
+      "api": "csp_Kpkuang",
+      "searchable": 1,
+      "quickSearch": 0,
+      "filterable": 0
     },
     {
       "key": "Zxzj",
@@ -489,7 +489,6 @@
       "changeable": 0,
       "timeout": 60
     }
-
   ],
   "parses": [
     {
@@ -618,9 +617,7 @@
       "type": 1,
       "url": "https://svip.spchat.top/api/?type=ys&key=bKemW41JnxmQb4l67h&url=",
       "ext": {
-        "flag": [
-          "rx"
-        ]
+        "flag": ["rx"]
       }
     },
     {
@@ -840,10 +837,7 @@
       "type": 1,
       "url": "https://jx.mczdyw.com/xg.php?url=",
       "ext": {
-        "flag": [
-          "mgtv",
-          "芒果"
-        ]
+        "flag": ["mgtv", "芒果"]
       }
     },
     {
